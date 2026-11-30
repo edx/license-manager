@@ -711,9 +711,9 @@ class SubscriptionPlanRenewalProvisioningAdminViewsetTests(APITestCase):
 
         self.assertIn('No SubscriptionPlanRenewal matches the given query.', str(response.data['detail']))
 
-    def test_process_renewal_processing_error_returns_500(self):
+    def test_process_renewal_processing_error_returns_422(self):
         """
-        Verify that RenewalProcessingError returns 500.
+        Verify that RenewalProcessingError returns 422, so callers can tell it from a server error.
         """
         self._setup_request_jwt()
 
@@ -734,7 +734,7 @@ class SubscriptionPlanRenewalProvisioningAdminViewsetTests(APITestCase):
             format='json'
         )
 
-        self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
         self.assertIn('Cannot renew for fewer than the number of original activated licenses', response.data['error'])
 
     @mock.patch('license_manager.apps.api.v1.views.renew_subscription')
@@ -763,6 +763,36 @@ class SubscriptionPlanRenewalProvisioningAdminViewsetTests(APITestCase):
         self.assertEqual(kwargs['actor_lms_user_id'], self.user.id)
         self.assertEqual(kwargs['source'], constants.LicenseActionSource.API)
         self.assertTrue(kwargs['correlation_id'])
+        self.assertTrue(kwargs['merge_existing_licenses'])
+
+    def test_process_renewal_with_licenses_assigned_early_in_renewed_plan(self):
+        """
+        Verify that a renewal whose renewed plan already has an assigned license (a self-service trial's paid
+        plan, assigned while its first payment was retried) is processed instead of failing.
+        """
+        self._setup_request_jwt()
+        renewed_plan = SubscriptionPlanFactory.create(customer_agreement=self.customer_agreement)
+        LicenseFactory.create_batch(3, subscription_plan=renewed_plan, status=constants.UNASSIGNED)
+        early_license = renewed_plan.licenses.first()
+        early_license.status = constants.ASSIGNED
+        early_license.user_email = 'early@example.com'
+        early_license.save()
+        LicenseFactory.create(subscription_plan=self.prior_plan, status=constants.ACTIVATED)
+        renewal = SubscriptionPlanRenewalFactory.create(
+            prior_subscription_plan=self.prior_plan,
+            renewed_subscription_plan=renewed_plan,
+            number_of_licenses=3,
+            processed=False,
+        )
+
+        response = self.client.post(self._get_process_url(renewal.id), format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        renewal.refresh_from_db()
+        self.assertTrue(renewal.processed)
+        self.assertEqual(
+            renewed_plan.licenses.filter(status__in=(constants.ASSIGNED, constants.ACTIVATED)).count(), 2,
+        )
 
     def _get_process_url(self, renewal_id):
         """

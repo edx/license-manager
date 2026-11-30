@@ -14,6 +14,7 @@ from .constants import (
     ACTIVATED,
     ASSIGNED,
     REVOCABLE_LICENSE_STATUSES,
+    REVOKED,
     UNASSIGNED,
     LicenseActionSource,
     LicenseActionType,
@@ -82,9 +83,16 @@ def renew_subscription(
     actor_lms_user_id=None,
     source=LicenseActionSource.RENEWAL_JOB,
     correlation_id=None,
+    merge_existing_licenses=False,
 ):
     """
     Renew the subscription plan.
+
+    By default the renewed plan must not hold any assigned, activated or revoked licenses yet. With
+    ``merge_existing_licenses``, it may: a self-service trial's paid plan can get licenses assigned while
+    the first payment is retried, before this renewal runs. Learners who already hold a license in the
+    renewed plan keep it instead of getting a second one, and the renewed plan's assigned and activated
+    licenses plus the copied ones must still fit within ``number_of_licenses``.
     """
     original_plan = subscription_plan_renewal.prior_subscription_plan
     original_licenses = _original_licenses_to_copy(
@@ -119,19 +127,35 @@ def renew_subscription(
     # into), we'll have to modify existing Licenses in the renewed plan.
     licenses_for_renewal = list(future_plan.licenses.all())
 
+    merged_future_licenses, merged_original_licenses = [], []
+    if merge_existing_licenses:
+        original_licenses, merged_future_licenses, merged_original_licenses = _merge_existing_future_licenses(
+            original_licenses, licenses_for_renewal, future_plan,
+        )
+        num_held_licenses = sum(1 for _license in licenses_for_renewal if _license.status in (ASSIGNED, ACTIVATED))
+        if num_held_licenses + len(original_licenses) > subscription_plan_renewal.number_of_licenses:
+            raise RenewalProcessingError(
+                f"Renewal ID {subscription_plan_renewal.id} can't be processed; the renewed plan's "
+                f"{num_held_licenses} assigned/activated licenses plus the {len(original_licenses)} licenses "
+                f"to copy exceed the {subscription_plan_renewal.number_of_licenses} renewed licenses."
+            )
     # Are there any licenses in the renewed plan that aren't UNASSIGNED?
     # because there shouldn't be
-    if any(_license.status != UNASSIGNED for _license in licenses_for_renewal):
+    elif any(_license.status != UNASSIGNED for _license in licenses_for_renewal):
         raise RenewalProcessingError(
             f"Renewal ID {subscription_plan_renewal.id} can't be processed; there are existing licenses "
             "in the renewed plan that are activated/assigned/revoked."
         )
 
-    if len(licenses_for_renewal) > subscription_plan_renewal.number_of_licenses:
+    # Revoked licenses are not counted: revoking a license adds an unassigned one in its place.
+    if sum(1 for _license in licenses_for_renewal if _license.status != REVOKED) > \
+            subscription_plan_renewal.number_of_licenses:
         raise RenewalProcessingError("More licenses exist than were requested to be renewed.")
 
     with transaction.atomic():
         future_plan.save()
+        License.bulk_update(merged_future_licenses, ['status', 'lms_user_id', 'activation_date'])
+        License.bulk_update(merged_original_licenses, ['renewed_to'])
         future_plan.increase_num_licenses(
             subscription_plan_renewal.number_of_licenses - future_plan.num_licenses
         )
@@ -182,7 +206,7 @@ def _renew_all_licenses(
     if not correlation_id:
         correlation_id = str(uuid4())
 
-    for original_license, future_license in zip(original_licenses, future_plan.licenses.all()):
+    for original_license, future_license in zip(original_licenses, future_plan.licenses.filter(status=UNASSIGNED)):
         future_license.status = original_license.status
         future_license.user_email = original_license.user_email
         future_license.lms_user_id = original_license.lms_user_id
@@ -239,6 +263,51 @@ def _renew_all_licenses(
     event_utils.track_license_changes(future_licenses, SegmentEvents.LICENSE_RENEWED, {
         'is_auto_renewed': is_auto_renewed
     })
+
+
+def _merge_existing_future_licenses(original_licenses, future_licenses, future_plan):
+    """
+    Match original licenses to the assigned or activated licenses their learners already hold in the
+    renewed plan (by LMS user id, then email), and link each matched original license to that license
+    instead of copying it. A learner activated in the original plan but only assigned in the renewed one
+    has the activation carried over, so they keep access without activating again.
+
+    Changes the matched licenses in memory only; the caller saves them.
+
+    Returns:
+        tuple: (original licenses still to copy, renewed-plan licenses to save, original licenses to save)
+    """
+    held_by_user_id, held_by_email = {}, {}
+    for future_license in future_licenses:
+        if future_license.status not in (ASSIGNED, ACTIVATED):
+            continue
+        if future_license.lms_user_id:
+            held_by_user_id[future_license.lms_user_id] = future_license
+        if future_license.user_email:
+            held_by_email[future_license.user_email.lower()] = future_license
+
+    licenses_to_copy, future_licenses_to_save, original_licenses_to_save = [], [], []
+    for original_license in original_licenses:
+        held_license = held_by_user_id.get(original_license.lms_user_id) if original_license.lms_user_id else None
+        if not held_license and original_license.user_email:
+            held_license = held_by_email.get(original_license.user_email.lower())
+        if not held_license:
+            licenses_to_copy.append(original_license)
+            continue
+
+        # renewed_to is one-to-one, so a renewed-plan license can be matched only once.
+        held_by_user_id.pop(held_license.lms_user_id, None)
+        held_by_email.pop((held_license.user_email or '').lower(), None)
+
+        if original_license.status == ACTIVATED and held_license.status == ASSIGNED:
+            held_license.status = ACTIVATED
+            held_license.lms_user_id = original_license.lms_user_id
+            held_license.activation_date = future_plan.start_date
+            future_licenses_to_save.append(held_license)
+        original_license.renewed_to = held_license
+        original_licenses_to_save.append(original_license)
+
+    return licenses_to_copy, future_licenses_to_save, original_licenses_to_save
 
 
 def _original_licenses_to_copy(original_plan, license_types_to_copy):

@@ -2414,7 +2414,7 @@ class SubscriptionPlanRenewalProvisioningAdminViewset(
             status.HTTP_200_OK: serializers.SubscriptionPlanRenewalProvisioningAdminResponseSerializer,
             status.HTTP_201_CREATED: serializers.SubscriptionPlanRenewalProvisioningAdminResponseSerializer,
             status.HTTP_404_NOT_FOUND: None,
-            status.HTTP_500_INTERNAL_SERVER_ERROR: None,
+            status.HTTP_422_UNPROCESSABLE_ENTITY: None,
         },
     )
     @action(detail=True, methods=['post'])
@@ -2425,6 +2425,10 @@ class SubscriptionPlanRenewalProvisioningAdminViewset(
         This endpoint processes a SubscriptionPlanRenewal record identified by its UUID,
         creating the renewed subscription plan and copying the appropriate licenses from
         the original subscription to the renewed one.
+
+        The renewed plan may already hold licenses: a self-service trial's paid plan can get
+        licenses assigned while its first payment is retried. Learners who already hold one keep it.
+        A renewal that can't be processed (e.g. more learners than renewed licenses) returns 422.
         """
         try:
             renewal = self.get_object()
@@ -2442,6 +2446,7 @@ class SubscriptionPlanRenewalProvisioningAdminViewset(
                 actor_lms_user_id=request.user.id,
                 source=constants.LicenseActionSource.API,
                 correlation_id=str(uuid4()),
+                merge_existing_licenses=True,
             )
 
             serializer = self.get_serializer(renewal)
@@ -2450,7 +2455,7 @@ class SubscriptionPlanRenewalProvisioningAdminViewset(
         except RenewalProcessingError as exc:
             return Response(
                 {'error': str(exc)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
             )
         except ObjectDoesNotExist:
             return Response(

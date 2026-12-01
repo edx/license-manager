@@ -120,39 +120,44 @@ def renew_subscription(
             for_internal_use_only=subscription_plan_renewal.prior_subscription_plan.for_internal_use_only,
         )
 
-    # When creating SubscriptionPlans in Django admin, we create enough
-    # Licenses associated with it to satisfy the "num_licenses" form field.
-    # If a user enters a non-zero number in this field while setting up a new
-    # SubscriptionPlanRenewal (i.e. so that there's an existant plan to renew
-    # into), we'll have to modify existing Licenses in the renewed plan.
-    licenses_for_renewal = list(future_plan.licenses.all())
-
-    merged_future_licenses, merged_license_pairs = [], []
-    if merge_existing_licenses:
-        original_licenses, merged_future_licenses, merged_license_pairs = _merge_existing_future_licenses(
-            original_licenses, licenses_for_renewal, future_plan,
-        )
-        num_held_licenses = sum(1 for _license in licenses_for_renewal if _license.status in (ASSIGNED, ACTIVATED))
-        if num_held_licenses + len(original_licenses) > subscription_plan_renewal.number_of_licenses:
-            raise RenewalProcessingError(
-                f"Renewal ID {subscription_plan_renewal.id} can't be processed; the renewed plan's "
-                f"{num_held_licenses} assigned/activated licenses plus the {len(original_licenses)} licenses "
-                f"to copy exceed the {subscription_plan_renewal.number_of_licenses} renewed licenses."
-            )
-    # Are there any licenses in the renewed plan that aren't UNASSIGNED?
-    # because there shouldn't be
-    elif any(_license.status != UNASSIGNED for _license in licenses_for_renewal):
-        raise RenewalProcessingError(
-            f"Renewal ID {subscription_plan_renewal.id} can't be processed; there are existing licenses "
-            "in the renewed plan that are activated/assigned/revoked."
-        )
-
-    # Revoked licenses are not counted: revoking a license adds an unassigned one in its place.
-    if sum(1 for _license in licenses_for_renewal if _license.status != REVOKED) > \
-            subscription_plan_renewal.number_of_licenses:
-        raise RenewalProcessingError("More licenses exist than were requested to be renewed.")
-
     with transaction.atomic():
+        # When creating SubscriptionPlans in Django admin, we create enough
+        # Licenses associated with it to satisfy the "num_licenses" form field.
+        # If a user enters a non-zero number in this field while setting up a new
+        # SubscriptionPlanRenewal (i.e. so that there's an existant plan to renew
+        # into), we'll have to modify existing Licenses in the renewed plan.
+        # Read the renewed plan's licenses under row locks, in the same transaction that changes them, so a
+        # license revoked meanwhile (revocation doesn't take the plan's assignment lock) isn't matched, then
+        # reactivated or linked as a renewed license, from a stale read.
+        licenses_for_renewal = list(future_plan.licenses.select_for_update())
+
+        merged_future_licenses, merged_license_pairs = [], []
+        if merge_existing_licenses:
+            original_licenses, merged_future_licenses, merged_license_pairs = _merge_existing_future_licenses(
+                original_licenses, licenses_for_renewal, future_plan,
+            )
+            num_held_licenses = sum(
+                1 for _license in licenses_for_renewal if _license.status in (ASSIGNED, ACTIVATED)
+            )
+            if num_held_licenses + len(original_licenses) > subscription_plan_renewal.number_of_licenses:
+                raise RenewalProcessingError(
+                    f"Renewal ID {subscription_plan_renewal.id} can't be processed; the renewed plan's "
+                    f"{num_held_licenses} assigned/activated licenses plus the {len(original_licenses)} licenses "
+                    f"to copy exceed the {subscription_plan_renewal.number_of_licenses} renewed licenses."
+                )
+        # Are there any licenses in the renewed plan that aren't UNASSIGNED?
+        # because there shouldn't be
+        elif any(_license.status != UNASSIGNED for _license in licenses_for_renewal):
+            raise RenewalProcessingError(
+                f"Renewal ID {subscription_plan_renewal.id} can't be processed; there are existing licenses "
+                "in the renewed plan that are activated/assigned/revoked."
+            )
+
+        # Revoked licenses are not counted: revoking a license adds an unassigned one in its place.
+        if sum(1 for _license in licenses_for_renewal if _license.status != REVOKED) > \
+                subscription_plan_renewal.number_of_licenses:
+            raise RenewalProcessingError("More licenses exist than were requested to be renewed.")
+
         future_plan.save()
         License.bulk_update(merged_future_licenses, ['status', 'lms_user_id', 'activation_date'])
         License.bulk_update([original for original, _ in merged_license_pairs], ['renewed_to'])
@@ -313,7 +318,11 @@ def _merge_existing_future_licenses(original_licenses, future_licenses, future_p
     for original_license in original_licenses:
         held_license = held_by_user_id.get(original_license.lms_user_id) if original_license.lms_user_id else None
         if not held_license and original_license.user_email:
-            held_license = held_by_email.get(original_license.user_email.lower())
+            email_match = held_by_email.get(original_license.user_email.lower())
+            # Fall back to email only when an LMS user id is missing: two different known LMS user ids are two
+            # learners, even with the same email.
+            if email_match and not (original_license.lms_user_id and email_match.lms_user_id):
+                held_license = email_match
         if not held_license:
             licenses_to_copy.append(original_license)
             continue

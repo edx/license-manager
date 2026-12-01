@@ -224,6 +224,45 @@ class RenewalProcessingTests(TestCase):
         assert early_license.uuid in {_license.uuid for _license in tracked_licenses}
         assert len(tracked_licenses) == 2
 
+    def test_merge_does_not_match_by_email_across_different_lms_user_ids(self):
+        """
+        A trial license and a renewed-plan license with the same email but different known LMS user ids belong to
+        two learners, so the trial learner gets their own renewed license instead of being linked to the other's.
+        """
+        renewal, future_plan, activated, _ = self._make_merge_renewal(number_of_licenses=5)
+        other_learner_license = self._assign_future_license(
+            future_plan, status=constants.ACTIVATED, lms_user_id=202, user_email='activated@example.com',
+            activation_date=NOW,
+        )
+
+        api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        activated.refresh_from_db()
+        other_learner_license.refresh_from_db()
+        assert activated.renewed_to is not None
+        assert activated.renewed_to != other_learner_license
+        assert activated.renewed_to.lms_user_id == 101
+        assert other_learner_license.lms_user_id == 202
+        assert future_plan.licenses.filter(status__in=(constants.ASSIGNED, constants.ACTIVATED)).count() == 3
+
+    def test_renewal_reads_renewed_plan_licenses_under_row_locks(self):
+        """
+        The renewed plan's licenses are read with SELECT ... FOR UPDATE inside the renewal's transaction, so a
+        concurrent revocation can't leave the renewal matching, reactivating or linking a revoked license.
+        """
+        renewal, future_plan, _, _ = self._make_merge_renewal(number_of_licenses=5)
+        select_for_update = QuerySet.select_for_update
+        locked_models = []
+
+        def record_select_for_update(queryset, *args, **kwargs):
+            locked_models.append(queryset.model)
+            return select_for_update(queryset, *args, **kwargs)
+
+        with mock.patch.object(QuerySet, 'select_for_update', record_select_for_update):
+            api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        assert future_plan.licenses.model in locked_models
+
     def test_renewal_rolls_back_if_unassigned_licenses_run_out(self):
         """
         If a renewed-plan license is assigned after the renewal is validated, leaving too few unassigned

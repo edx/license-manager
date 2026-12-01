@@ -319,9 +319,12 @@ def _merge_existing_future_licenses(original_licenses, future_licenses, future_p
         held_license = held_by_user_id.get(original_license.lms_user_id) if original_license.lms_user_id else None
         if not held_license and original_license.user_email:
             email_match = held_by_email.get(original_license.user_email.lower())
-            # Fall back to email only when an LMS user id is missing: two different known LMS user ids are two
-            # learners, even with the same email.
-            if email_match and not (original_license.lms_user_id and email_match.lms_user_id):
+            # Two different known LMS user ids are two learners, even with the same email.
+            if email_match and (
+                original_license.lms_user_id is None
+                or email_match.lms_user_id is None
+                or original_license.lms_user_id == email_match.lms_user_id
+            ):
                 held_license = email_match
         if not held_license:
             licenses_to_copy.append(original_license)

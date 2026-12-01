@@ -191,6 +191,61 @@ class RenewalProcessingTests(TestCase):
         assert activated.renewed_to is None
         assert future_plan.licenses.filter(status=constants.ASSIGNED).count() == 1
 
+    @mock.patch('license_manager.apps.subscriptions.api.event_utils.track_license_changes')
+    def test_merge_writes_renewal_audit_rows_for_matched_learners(self, mock_track_license_changes):
+        """
+        A learner matched to a license they already hold in the renewed plan gets a RENEWED audit row and
+        a renewal event, like a copied learner, flagged as merged.
+        """
+        renewal, future_plan, activated, assigned = self._make_merge_renewal(number_of_licenses=5)
+        early_license = self._assign_future_license(
+            future_plan, status=constants.ASSIGNED, lms_user_id=101, user_email='activated@example.com',
+        )
+
+        api.renew_subscription(
+            renewal, merge_existing_licenses=True, actor_type=constants.LicenseActorType.ADMIN,
+            actor_lms_user_id=987, source=constants.LicenseActionSource.API, correlation_id='merge-corr',
+        )
+
+        actions = LicenseAction.objects.filter(
+            subscription_plan=future_plan, action_type=constants.LicenseActionType.RENEWED,
+        )
+        actions_by_original = {action.metadata['original_license_uuid']: action for action in actions}
+        assert set(actions_by_original) == {str(activated.uuid), str(assigned.uuid)}
+        merged_action = actions_by_original[str(activated.uuid)]
+        assert merged_action.license == early_license
+        assert merged_action.metadata['merged_into_existing_license'] is True
+        assert merged_action.metadata['original_status'] == constants.ACTIVATED
+        assert merged_action.actor_lms_user_id == 987
+        assert merged_action.correlation_id == 'merge-corr'
+        assert actions_by_original[str(assigned.uuid)].metadata['merged_into_existing_license'] is False
+
+        tracked_licenses = mock_track_license_changes.call_args[0][0]
+        assert early_license.uuid in {_license.uuid for _license in tracked_licenses}
+        assert len(tracked_licenses) == 2
+
+    def test_renewal_rolls_back_if_unassigned_licenses_run_out(self):
+        """
+        If a renewed-plan license is assigned after the renewal is validated, leaving too few unassigned
+        licenses to copy into, the renewal fails and changes nothing instead of leaving learners out.
+        """
+        renewal, future_plan, activated, _ = self._make_merge_renewal(number_of_licenses=2)
+        increase_num_licenses = SubscriptionPlan.increase_num_licenses
+
+        def increase_then_assign(plan, num_new_licenses):
+            increase_num_licenses(plan, num_new_licenses)
+            self._assign_future_license(plan, status=constants.ASSIGNED, user_email='late@example.com')
+
+        with mock.patch.object(SubscriptionPlan, 'increase_num_licenses', increase_then_assign):
+            with self.assertRaisesRegex(exceptions.RenewalProcessingError, '1 unassigned licenses for the 2'):
+                api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        renewal.refresh_from_db()
+        activated.refresh_from_db()
+        assert not renewal.processed
+        assert activated.renewed_to is None
+        assert not future_plan.licenses.exclude(status=constants.UNASSIGNED).exists()
+
     def test_cannot_renew_too_many_existing_unassigned_licenses(self):
         future_plan = SubscriptionPlanFactory()
         LicenseFactory.create_batch(

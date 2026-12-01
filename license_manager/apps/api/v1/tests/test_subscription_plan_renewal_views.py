@@ -11,10 +11,12 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from license_manager.apps.api import utils as api_utils
 from license_manager.apps.api.v1.tests.test_views import (
     _assign_role_via_jwt_or_db,
 )
 from license_manager.apps.subscriptions import constants
+from license_manager.apps.subscriptions.exceptions import RenewalProcessingError
 from license_manager.apps.subscriptions.models import (
     SubscriptionPlan,
     SubscriptionPlanRenewal,
@@ -793,6 +795,54 @@ class SubscriptionPlanRenewalProvisioningAdminViewsetTests(APITestCase):
         self.assertEqual(
             renewed_plan.licenses.filter(status__in=(constants.ASSIGNED, constants.ACTIVATED)).count(), 2,
         )
+
+    def test_process_renewal_returns_423_while_renewed_plan_is_locked(self):
+        """
+        Verify that a renewal isn't processed while licenses are being assigned in its renewed plan, and that
+        the 423 can be retried once the assignment finishes.
+        """
+        self._setup_request_jwt()
+        renewed_plan = SubscriptionPlanFactory.create(customer_agreement=self.customer_agreement)
+        LicenseFactory.create_batch(2, subscription_plan=renewed_plan, status=constants.UNASSIGNED)
+        LicenseFactory.create(subscription_plan=self.prior_plan, status=constants.ACTIVATED)
+        renewal = SubscriptionPlanRenewalFactory.create(
+            prior_subscription_plan=self.prior_plan,
+            renewed_subscription_plan=renewed_plan,
+            number_of_licenses=2,
+            processed=False,
+        )
+        assert api_utils.acquire_subscription_plan_lock(renewed_plan)
+
+        response = self.client.post(self._get_process_url(renewal.id), format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_423_LOCKED)
+        renewal.refresh_from_db()
+        self.assertFalse(renewal.processed)
+
+        api_utils.release_subscription_plan_lock(renewed_plan)
+        response = self.client.post(self._get_process_url(renewal.id), format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    @mock.patch('license_manager.apps.api.v1.views.renew_subscription')
+    def test_process_renewal_releases_renewed_plan_lock(self, mock_renew_subscription):
+        """
+        Verify that the renewed plan's lock is released even when processing fails, so assignment isn't blocked.
+        """
+        self._setup_request_jwt()
+        renewed_plan = SubscriptionPlanFactory.create(customer_agreement=self.customer_agreement)
+        renewal = SubscriptionPlanRenewalFactory.create(
+            prior_subscription_plan=self.prior_plan,
+            renewed_subscription_plan=renewed_plan,
+            processed=False,
+        )
+        mock_renew_subscription.side_effect = RenewalProcessingError('nope')
+
+        response = self.client.post(self._get_process_url(renewal.id), format='json')
+
+        self.assertEqual(response.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        self.assertTrue(api_utils.acquire_subscription_plan_lock(renewed_plan))
+        api_utils.release_subscription_plan_lock(renewed_plan)
 
     def _get_process_url(self, renewal_id):
         """

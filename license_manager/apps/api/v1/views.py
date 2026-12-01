@@ -2415,6 +2415,7 @@ class SubscriptionPlanRenewalProvisioningAdminViewset(
             status.HTTP_201_CREATED: serializers.SubscriptionPlanRenewalProvisioningAdminResponseSerializer,
             status.HTTP_404_NOT_FOUND: None,
             status.HTTP_422_UNPROCESSABLE_ENTITY: None,
+            status.HTTP_423_LOCKED: None,
         },
     )
     @action(detail=True, methods=['post'])
@@ -2429,6 +2430,7 @@ class SubscriptionPlanRenewalProvisioningAdminViewset(
         The renewed plan may already hold licenses: a self-service trial's paid plan can get
         licenses assigned while its first payment is retried. Learners who already hold one keep it.
         A renewal that can't be processed (e.g. more learners than renewed licenses) returns 422.
+        While licenses are being assigned in the renewed plan, it returns 423, and can be retried.
         """
         try:
             renewal = self.get_object()
@@ -2439,15 +2441,31 @@ class SubscriptionPlanRenewalProvisioningAdminViewset(
                     status=status.HTTP_200_OK,
                 )
 
-            renew_subscription(
-                renewal,
-                is_auto_renewed=False,
-                actor_type=constants.LicenseActorType.ADMIN,
-                actor_lms_user_id=request.user.id,
-                source=constants.LicenseActionSource.API,
-                correlation_id=str(uuid4()),
-                merge_existing_licenses=True,
+            # Hold the lock license assignment uses, so no license is assigned in the renewed plan between
+            # validating the renewal and copying licenses into it.
+            renewed_plan = renewal.renewed_subscription_plan
+            lock_acquired = bool(renewed_plan) and utils.acquire_subscription_plan_lock(
+                renewed_plan,
+                django_cache_timeout=ASSIGNMENT_LOCK_TIMEOUT_SECONDS,
             )
+            if renewed_plan and not lock_acquired:
+                return Response(
+                    {'error': 'Assignment currently locked for the renewed subscription plan.'},
+                    status=status.HTTP_423_LOCKED,
+                )
+            try:
+                renew_subscription(
+                    renewal,
+                    is_auto_renewed=False,
+                    actor_type=constants.LicenseActorType.ADMIN,
+                    actor_lms_user_id=request.user.id,
+                    source=constants.LicenseActionSource.API,
+                    correlation_id=str(uuid4()),
+                    merge_existing_licenses=True,
+                )
+            finally:
+                if lock_acquired:
+                    utils.release_subscription_plan_lock(renewed_plan)
 
             serializer = self.get_serializer(renewal)
             return Response(serializer.data, status=status.HTTP_201_CREATED)

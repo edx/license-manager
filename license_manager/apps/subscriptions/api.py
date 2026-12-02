@@ -297,7 +297,9 @@ def _merge_existing_future_licenses(original_licenses, future_licenses, future_p
     Match original licenses to the assigned or activated licenses their learners already hold in the
     renewed plan (by LMS user id, then email), and link each matched original license to that license
     instead of copying it. A learner activated in the original plan but only assigned in the renewed one
-    has the activation carried over, so they keep access without activating again.
+    has the activation carried over, so they keep access without activating again. A learner who holds no
+    license there but whose license there was revoked is neither linked nor copied: the admin's revocation
+    stands, and the original license's ``renewed_to`` stays unset.
 
     Changes the matched licenses in memory only; the caller saves them.
 
@@ -306,28 +308,33 @@ def _merge_existing_future_licenses(original_licenses, future_licenses, future_p
                 matched (original license, renewed-plan license) pairs, whose original licenses the caller saves)
     """
     held_by_user_id, held_by_email = {}, {}
+    revoked_by_user_id, revoked_by_email = {}, {}
     for future_license in future_licenses:
-        if future_license.status not in (ASSIGNED, ACTIVATED):
+        if future_license.status in (ASSIGNED, ACTIVATED):
+            by_user_id, by_email = held_by_user_id, held_by_email
+        elif future_license.status == REVOKED:
+            by_user_id, by_email = revoked_by_user_id, revoked_by_email
+        else:
             continue
         if future_license.lms_user_id:
-            held_by_user_id[future_license.lms_user_id] = future_license
+            by_user_id[future_license.lms_user_id] = future_license
         if future_license.user_email:
-            held_by_email[future_license.user_email.lower()] = future_license
+            by_email[future_license.user_email.lower()] = future_license
 
     licenses_to_copy, future_licenses_to_save, merged_license_pairs = [], [], []
     for original_license in original_licenses:
-        held_license = held_by_user_id.get(original_license.lms_user_id) if original_license.lms_user_id else None
-        if not held_license and original_license.user_email:
-            email_match = held_by_email.get(original_license.user_email.lower())
-            # Two different known LMS user ids are two learners, even with the same email.
-            if email_match and (
-                original_license.lms_user_id is None
-                or email_match.lms_user_id is None
-                or original_license.lms_user_id == email_match.lms_user_id
-            ):
-                held_license = email_match
+        # A held license wins over a revoked one, so a learner revoked and then assigned again still merges.
+        held_license = _match_learner_license(original_license, held_by_user_id, held_by_email)
         if not held_license:
-            licenses_to_copy.append(original_license)
+            revoked_license = _match_learner_license(original_license, revoked_by_user_id, revoked_by_email)
+            if revoked_license:
+                # The admin revoked this learner in the renewed plan; don't give them a license back.
+                logger.info(
+                    'Not renewing license %s into plan %s: its learner was revoked there (license %s).',
+                    original_license.uuid, future_plan.uuid, revoked_license.uuid,
+                )
+            else:
+                licenses_to_copy.append(original_license)
             continue
 
         # renewed_to is one-to-one, so a renewed-plan license can be matched only once.
@@ -343,6 +350,26 @@ def _merge_existing_future_licenses(original_licenses, future_licenses, future_p
         merged_license_pairs.append((original_license, held_license))
 
     return licenses_to_copy, future_licenses_to_save, merged_license_pairs
+
+
+def _match_learner_license(original_license, licenses_by_user_id, licenses_by_email):
+    """
+    Returns the license in ``licenses_by_user_id``/``licenses_by_email`` that belongs to the original license's
+    learner, matched by LMS user id, then by email ignoring case; or None.
+    """
+    if original_license.lms_user_id and original_license.lms_user_id in licenses_by_user_id:
+        return licenses_by_user_id[original_license.lms_user_id]
+    if not original_license.user_email:
+        return None
+    email_match = licenses_by_email.get(original_license.user_email.lower())
+    # Two different known LMS user ids are two learners, even with the same email.
+    if email_match and (
+        original_license.lms_user_id is None
+        or email_match.lms_user_id is None
+        or original_license.lms_user_id == email_match.lms_user_id
+    ):
+        return email_match
+    return None
 
 
 def _original_licenses_to_copy(original_plan, license_types_to_copy):

@@ -160,18 +160,64 @@ class RenewalProcessingTests(TestCase):
         assert activated.renewed_to == early_license
         assert early_license.status == constants.ACTIVATED
 
-    def test_merge_ignores_revoked_licenses_in_the_renewed_plan(self):
+    def test_merge_ignores_revoked_licenses_of_other_learners(self):
         """
         A revoked license in the renewed plan is not a held seat, and revoking adds an unassigned license in its
-        place, so it neither blocks the renewal nor counts against the renewed licenses.
+        place, so another learner's revoked license neither blocks the renewal nor counts against the renewed
+        licenses.
         """
         renewal, future_plan, _, _ = self._make_merge_renewal(number_of_licenses=2)
-        LicenseFactory(subscription_plan=future_plan, status=constants.REVOKED, user_email='activated@example.com')
+        LicenseFactory(subscription_plan=future_plan, status=constants.REVOKED, user_email='someone@example.com')
 
         api.renew_subscription(renewal, merge_existing_licenses=True)
 
         renewal.refresh_from_db()
         assert renewal.processed
+        assert future_plan.licenses.filter(status__in=(constants.ASSIGNED, constants.ACTIVATED)).count() == 2
+
+    @ddt.data(
+        {'lms_user_id': 101, 'user_email': 'left-the-company@example.com'},
+        {'lms_user_id': None, 'user_email': 'ACTIVATED@example.com'},
+    )
+    def test_merge_does_not_restore_learners_revoked_in_the_renewed_plan(self, revoked_fields):
+        """
+        A trial learner the admin revoked in the renewed plan (matched by LMS user id, or by email ignoring case)
+        is not given a license there again: the revocation stands and the trial license isn't linked.
+        """
+        renewal, future_plan, activated, assigned = self._make_merge_renewal(number_of_licenses=3)
+        LicenseFactory(subscription_plan=future_plan, status=constants.REVOKED, **revoked_fields)
+
+        api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        renewal.refresh_from_db()
+        activated.refresh_from_db()
+        assigned.refresh_from_db()
+        assert renewal.processed
+        assert activated.renewed_to is None
+        assert assigned.renewed_to is not None
+        held = future_plan.licenses.filter(status__in=(constants.ASSIGNED, constants.ACTIVATED))
+        assert list(held.values_list('user_email', flat=True)) == ['assigned@example.com']
+
+    def test_merge_links_learner_revoked_then_assigned_again_in_the_renewed_plan(self):
+        """
+        A learner revoked in the renewed plan and then assigned there again holds a license, so the trial
+        license is merged into it rather than skipped or copied.
+        """
+        renewal, future_plan, activated, _ = self._make_merge_renewal(number_of_licenses=3)
+        LicenseFactory(
+            subscription_plan=future_plan, status=constants.REVOKED, lms_user_id=101,
+            user_email='activated@example.com',
+        )
+        reassigned = self._assign_future_license(
+            future_plan, status=constants.ASSIGNED, user_email='activated@example.com',
+        )
+
+        api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        activated.refresh_from_db()
+        reassigned.refresh_from_db()
+        assert activated.renewed_to == reassigned
+        assert reassigned.status == constants.ACTIVATED
         assert future_plan.licenses.filter(status__in=(constants.ASSIGNED, constants.ACTIVATED)).count() == 2
 
     def test_merge_cannot_exceed_renewed_licenses(self):
@@ -247,8 +293,10 @@ class RenewalProcessingTests(TestCase):
 
     def test_renewal_reads_renewed_plan_licenses_under_row_locks(self):
         """
-        The renewed plan's licenses are read with SELECT ... FOR UPDATE inside the renewal's transaction, so a
-        concurrent revocation can't leave the renewal matching, reactivating or linking a revoked license.
+        Regression guard: the renewal reads the renewed plan's licenses through ``select_for_update()``.
+
+        This only checks that the call is made. Tests run on SQLite, where FOR UPDATE is a no-op, so the
+        concurrent-revocation race the row locks prevent on MySQL is not exercised here.
         """
         renewal, future_plan, _, _ = self._make_merge_renewal(number_of_licenses=5)
         select_for_update = QuerySet.select_for_update

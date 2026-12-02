@@ -56,6 +56,8 @@ Reading history
 * ``actor`` is ``{"email", "full_name"}`` resolved in one query per page, or ``null`` for system actions and
   users that no longer exist (e.g. retired).
 * ``metadata`` is limited to ``LicenseActionSerializer.ALLOWED_METADATA_KEYS``; add a key there before exposing it.
+  ``renewed`` rows expose ``merged_into_existing_license``: ``true`` when the learner already held a license in
+  the renewed plan and was linked to it (merge mode, see ``renewals.rst``), ``false`` when they were copied.
 
 Example response::
 

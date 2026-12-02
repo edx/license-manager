@@ -81,6 +81,42 @@ There are various states of renewals and subscription plans that are not allowed
 * The third row shows that we don't allow a single prior plan to be "split" into two different future plans
   via a renewal.
 * The last two rows describe how we don't allow multiple plans to be "merged" into a single future plan via a renewal.
+  This is about plans, not licenses: the learner-level merge described in
+  `Renewing into a plan that already has licenses`_ still renews exactly one prior plan into one future plan.
+
+Renewing into a plan that already has licenses
+----------------------------------------------
+
+By default (Django admin "Process renewal" action and the ``process_renewals`` command), the future plan must not
+hold any assigned, activated or revoked licenses yet, or processing fails with ``RenewalProcessingError``.
+
+The provisioning endpoint ``POST /api/v1/provisioning-admins/subscription-plan-renewals/{uuid}/process/`` calls
+``renew_subscription(..., merge_existing_licenses=True)`` instead. This exists for self-service trials: when the
+first payment fails, admins can assign licenses in the paid plan while Stripe retries, before the renewal runs.
+In merge mode, for each prior-plan license being copied:
+
+* **Matching.** The learner is matched to a license in the future plan by LMS user id, then by email ignoring
+  case. An email match is ignored when both licenses carry different known LMS user ids (two different learners).
+  Each future-plan license can be matched once, since ``renewed_to`` is one-to-one.
+* **Already holds a license** (assigned or activated in the future plan): the prior license's ``renewed_to``
+  points at it and nothing is copied. If the learner was activated in the prior plan but only assigned in the
+  future plan, the activation carries over (status ``activated``, ``activation_date`` = future plan start date).
+* **Was revoked in the future plan** (and holds no other license there): the admin's revocation stands. The
+  learner is not copied, ``renewed_to`` stays unset, and an info log is written. A learner revoked and then
+  assigned again holds a license, so they merge as above.
+* **Otherwise** the learner is copied into an unassigned license as usual.
+
+The future plan's assigned/activated licenses plus the licenses still to copy must fit within the renewal's
+``number_of_licenses``, or processing fails. Merged learners get the same ``renewed`` audit row and Segment event
+as copied ones, with ``merged_into_existing_license: true`` in the audit metadata.
+
+The future plan's licenses are read with ``select_for_update()`` inside the renewal transaction, and the endpoint
+holds the future plan's assignment lock (the same cache lock license assignment and ``provision_licenses_task``
+use) while it runs. Responses:
+
+* ``201`` processed; ``200`` already processed.
+* ``422`` ``RenewalProcessingError`` (e.g. too many learners for the renewed licenses): needs a manual fix.
+* ``423`` the future plan's assignment lock is held (licenses being assigned or provisioned): retry later.
 
 .. |disallowed_states| image:: https://github.com/openedx/license-manager/blob/master/docs/diagrams/src/renewals/renewal-disallowed-states.svg
 

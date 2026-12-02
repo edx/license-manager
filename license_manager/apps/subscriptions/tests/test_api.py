@@ -63,6 +63,276 @@ class RenewalProcessingTests(TestCase):
         with self.assertRaisesRegex(exceptions.RenewalProcessingError, expected_message):
             api.renew_subscription(renewal)
 
+    def _make_merge_renewal(self, number_of_licenses):
+        """
+        A trial plan with one activated and one assigned learner, renewing into a paid plan with
+        ``number_of_licenses`` licenses, all unassigned.
+        """
+        prior_plan = SubscriptionPlanFactory()
+        activated = LicenseFactory(
+            subscription_plan=prior_plan, status=constants.ACTIVATED, user_email='activated@example.com',
+            lms_user_id=101,
+        )
+        assigned = LicenseFactory(
+            subscription_plan=prior_plan, status=constants.ASSIGNED, user_email='assigned@example.com',
+            lms_user_id=None,
+        )
+        future_plan = SubscriptionPlanFactory(start_date=NOW)
+        LicenseFactory.create_batch(number_of_licenses, subscription_plan=future_plan, status=constants.UNASSIGNED)
+        renewal = SubscriptionPlanRenewalFactory(
+            prior_subscription_plan=prior_plan,
+            renewed_subscription_plan=future_plan,
+            number_of_licenses=number_of_licenses,
+            license_types_to_copy=constants.LicenseTypesToRenew.ASSIGNED_AND_ACTIVATED,
+        )
+        return renewal, future_plan, activated, assigned
+
+    def _assign_future_license(self, future_plan, **fields):
+        """
+        Set ``fields`` on one of the renewed plan's unassigned licenses, as an early assignment would.
+        """
+        future_license = future_plan.unassigned_licenses.first()
+        for name, value in fields.items():
+            setattr(future_license, name, value)
+        future_license.save()
+        return future_license
+
+    def test_merge_copies_trial_learners_next_to_early_assignments(self):
+        """
+        Licenses assigned in the renewed plan before the renewal ran stay, and the trial learners are copied
+        into the remaining unassigned licenses.
+        """
+        renewal, future_plan, _, _ = self._make_merge_renewal(number_of_licenses=5)
+        new_learner = self._assign_future_license(
+            future_plan, status=constants.ASSIGNED, user_email='new@example.com',
+        )
+
+        with freezegun.freeze_time(NOW):
+            api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        renewal.refresh_from_db()
+        assert renewal.processed
+        held = future_plan.licenses.filter(status__in=(constants.ASSIGNED, constants.ACTIVATED))
+        assert sorted(held.values_list('user_email', flat=True)) == [
+            'activated@example.com', 'assigned@example.com', 'new@example.com',
+        ]
+        assert future_plan.num_licenses == 5
+        new_learner.refresh_from_db()
+        assert new_learner.status == constants.ASSIGNED
+
+    @ddt.data(
+        # The learner is matched by LMS user id, even with a different email casing.
+        {'match_fields': {'lms_user_id': 101, 'user_email': 'ACTIVATED@example.com'}},
+        # The learner is matched by email when the renewed-plan license has no LMS user id yet.
+        {'match_fields': {'lms_user_id': None, 'user_email': 'Activated@Example.com'}},
+    )
+    @ddt.unpack
+    def test_merge_keeps_one_license_per_learner_and_carries_activation(self, match_fields):
+        """
+        A trial learner who was also assigned in the renewed plan keeps that one license, which is linked to
+        their trial license and activated, since they had activated in the trial.
+        """
+        renewal, future_plan, activated, _ = self._make_merge_renewal(number_of_licenses=5)
+        early_license = self._assign_future_license(future_plan, status=constants.ASSIGNED, **match_fields)
+
+        with freezegun.freeze_time(NOW):
+            api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        early_license.refresh_from_db()
+        activated.refresh_from_db()
+        assert activated.renewed_to == early_license
+        assert early_license.status == constants.ACTIVATED
+        assert early_license.lms_user_id == 101
+        assert early_license.activation_date == future_plan.start_date
+        assert future_plan.licenses.filter(status__in=(constants.ASSIGNED, constants.ACTIVATED)).count() == 2
+
+    def test_merge_leaves_an_already_activated_license_as_is(self):
+        renewal, future_plan, activated, _ = self._make_merge_renewal(number_of_licenses=5)
+        early_license = self._assign_future_license(
+            future_plan, status=constants.ACTIVATED, lms_user_id=101, user_email='activated@example.com',
+            activation_date=NOW,
+        )
+
+        api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        activated.refresh_from_db()
+        early_license.refresh_from_db()
+        assert activated.renewed_to == early_license
+        assert early_license.status == constants.ACTIVATED
+
+    def test_merge_ignores_revoked_licenses_of_other_learners(self):
+        """
+        A revoked license in the renewed plan is not a held seat, and revoking adds an unassigned license in its
+        place, so another learner's revoked license neither blocks the renewal nor counts against the renewed
+        licenses.
+        """
+        renewal, future_plan, _, _ = self._make_merge_renewal(number_of_licenses=2)
+        LicenseFactory(subscription_plan=future_plan, status=constants.REVOKED, user_email='someone@example.com')
+
+        api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        renewal.refresh_from_db()
+        assert renewal.processed
+        assert future_plan.licenses.filter(status__in=(constants.ASSIGNED, constants.ACTIVATED)).count() == 2
+
+    @ddt.data(
+        {'lms_user_id': 101, 'user_email': 'left-the-company@example.com'},
+        {'lms_user_id': None, 'user_email': 'ACTIVATED@example.com'},
+    )
+    def test_merge_does_not_restore_learners_revoked_in_the_renewed_plan(self, revoked_fields):
+        """
+        A trial learner the admin revoked in the renewed plan (matched by LMS user id, or by email ignoring case)
+        is not given a license there again: the revocation stands and the trial license isn't linked.
+        """
+        renewal, future_plan, activated, assigned = self._make_merge_renewal(number_of_licenses=3)
+        LicenseFactory(subscription_plan=future_plan, status=constants.REVOKED, **revoked_fields)
+
+        api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        renewal.refresh_from_db()
+        activated.refresh_from_db()
+        assigned.refresh_from_db()
+        assert renewal.processed
+        assert activated.renewed_to is None
+        assert assigned.renewed_to is not None
+        held = future_plan.licenses.filter(status__in=(constants.ASSIGNED, constants.ACTIVATED))
+        assert list(held.values_list('user_email', flat=True)) == ['assigned@example.com']
+
+    def test_merge_links_learner_revoked_then_assigned_again_in_the_renewed_plan(self):
+        """
+        A learner revoked in the renewed plan and then assigned there again holds a license, so the trial
+        license is merged into it rather than skipped or copied.
+        """
+        renewal, future_plan, activated, _ = self._make_merge_renewal(number_of_licenses=3)
+        LicenseFactory(
+            subscription_plan=future_plan, status=constants.REVOKED, lms_user_id=101,
+            user_email='activated@example.com',
+        )
+        reassigned = self._assign_future_license(
+            future_plan, status=constants.ASSIGNED, user_email='activated@example.com',
+        )
+
+        api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        activated.refresh_from_db()
+        reassigned.refresh_from_db()
+        assert activated.renewed_to == reassigned
+        assert reassigned.status == constants.ACTIVATED
+        assert future_plan.licenses.filter(status__in=(constants.ASSIGNED, constants.ACTIVATED)).count() == 2
+
+    def test_merge_cannot_exceed_renewed_licenses(self):
+        """
+        Early assignments plus trial learners that don't fit in the renewed licenses fail the renewal and
+        change nothing.
+        """
+        renewal, future_plan, activated, _ = self._make_merge_renewal(number_of_licenses=2)
+        self._assign_future_license(future_plan, status=constants.ASSIGNED, user_email='new@example.com')
+
+        with self.assertRaisesRegex(exceptions.RenewalProcessingError, 'exceed the 2 renewed licenses'):
+            api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        renewal.refresh_from_db()
+        activated.refresh_from_db()
+        assert not renewal.processed
+        assert activated.renewed_to is None
+        assert future_plan.licenses.filter(status=constants.ASSIGNED).count() == 1
+
+    @mock.patch('license_manager.apps.subscriptions.api.event_utils.track_license_changes')
+    def test_merge_writes_renewal_audit_rows_for_matched_learners(self, mock_track_license_changes):
+        """
+        A learner matched to a license they already hold in the renewed plan gets a RENEWED audit row and
+        a renewal event, like a copied learner, flagged as merged.
+        """
+        renewal, future_plan, activated, assigned = self._make_merge_renewal(number_of_licenses=5)
+        early_license = self._assign_future_license(
+            future_plan, status=constants.ASSIGNED, lms_user_id=101, user_email='activated@example.com',
+        )
+
+        api.renew_subscription(
+            renewal, merge_existing_licenses=True, actor_type=constants.LicenseActorType.ADMIN,
+            actor_lms_user_id=987, source=constants.LicenseActionSource.API, correlation_id='merge-corr',
+        )
+
+        actions = LicenseAction.objects.filter(
+            subscription_plan=future_plan, action_type=constants.LicenseActionType.RENEWED,
+        )
+        actions_by_original = {action.metadata['original_license_uuid']: action for action in actions}
+        assert set(actions_by_original) == {str(activated.uuid), str(assigned.uuid)}
+        merged_action = actions_by_original[str(activated.uuid)]
+        assert merged_action.license == early_license
+        assert merged_action.metadata['merged_into_existing_license'] is True
+        assert merged_action.metadata['original_status'] == constants.ACTIVATED
+        assert merged_action.actor_lms_user_id == 987
+        assert merged_action.correlation_id == 'merge-corr'
+        assert actions_by_original[str(assigned.uuid)].metadata['merged_into_existing_license'] is False
+
+        tracked_licenses = mock_track_license_changes.call_args[0][0]
+        assert early_license.uuid in {_license.uuid for _license in tracked_licenses}
+        assert len(tracked_licenses) == 2
+
+    def test_merge_does_not_match_by_email_across_different_lms_user_ids(self):
+        """
+        A trial license and a renewed-plan license with the same email but different known LMS user ids belong to
+        two learners, so the trial learner gets their own renewed license instead of being linked to the other's.
+        """
+        renewal, future_plan, activated, _ = self._make_merge_renewal(number_of_licenses=5)
+        other_learner_license = self._assign_future_license(
+            future_plan, status=constants.ACTIVATED, lms_user_id=202, user_email='activated@example.com',
+            activation_date=NOW,
+        )
+
+        api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        activated.refresh_from_db()
+        other_learner_license.refresh_from_db()
+        assert activated.renewed_to is not None
+        assert activated.renewed_to != other_learner_license
+        assert activated.renewed_to.lms_user_id == 101
+        assert other_learner_license.lms_user_id == 202
+        assert future_plan.licenses.filter(status__in=(constants.ASSIGNED, constants.ACTIVATED)).count() == 3
+
+    def test_renewal_reads_renewed_plan_licenses_under_row_locks(self):
+        """
+        Regression guard: the renewal reads the renewed plan's licenses through ``select_for_update()``.
+
+        This only checks that the call is made. Tests run on SQLite, where FOR UPDATE is a no-op, so the
+        concurrent-revocation race the row locks prevent on MySQL is not exercised here.
+        """
+        renewal, future_plan, _, _ = self._make_merge_renewal(number_of_licenses=5)
+        select_for_update = QuerySet.select_for_update
+        locked_models = []
+
+        def record_select_for_update(queryset, *args, **kwargs):
+            locked_models.append(queryset.model)
+            return select_for_update(queryset, *args, **kwargs)
+
+        with mock.patch.object(QuerySet, 'select_for_update', record_select_for_update):
+            api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        assert future_plan.licenses.model in locked_models
+
+    def test_renewal_rolls_back_if_unassigned_licenses_run_out(self):
+        """
+        If a renewed-plan license is assigned after the renewal is validated, leaving too few unassigned
+        licenses to copy into, the renewal fails and changes nothing instead of leaving learners out.
+        """
+        renewal, future_plan, activated, _ = self._make_merge_renewal(number_of_licenses=2)
+        increase_num_licenses = SubscriptionPlan.increase_num_licenses
+
+        def increase_then_assign(plan, num_new_licenses):
+            increase_num_licenses(plan, num_new_licenses)
+            self._assign_future_license(plan, status=constants.ASSIGNED, user_email='late@example.com')
+
+        with mock.patch.object(SubscriptionPlan, 'increase_num_licenses', increase_then_assign):
+            with self.assertRaisesRegex(exceptions.RenewalProcessingError, '1 unassigned licenses for the 2'):
+                api.renew_subscription(renewal, merge_existing_licenses=True)
+
+        renewal.refresh_from_db()
+        activated.refresh_from_db()
+        assert not renewal.processed
+        assert activated.renewed_to is None
+        assert not future_plan.licenses.exclude(status=constants.UNASSIGNED).exists()
+
     def test_cannot_renew_too_many_existing_unassigned_licenses(self):
         future_plan = SubscriptionPlanFactory()
         LicenseFactory.create_batch(

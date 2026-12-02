@@ -16,7 +16,7 @@ asgiref==3.13.0
     #   django
     #   django-cors-headers
     #   social-auth-app-django
-astroid==4.3.4
+astroid==4.4.0
     # via
     #   pylint
     #   pylint-celery
@@ -35,11 +35,11 @@ billiard==4.3.2
     #   celery
 bleach[css]==6.4.0
     # via -r requirements/base.txt
-boto3==1.44.13
+boto3==1.44.17
     # via
     #   -r requirements/base.txt
     #   django-ses
-botocore==1.44.13
+botocore==1.44.17
     # via
     #   -r requirements/base.txt
     #   boto3
@@ -93,11 +93,11 @@ code-annotations==3.1.0
     #   -r requirements/test.in
     #   edx-lint
     #   edx-toggles
-coverage[toml]==7.17.5
+coverage[toml]==7.18.0
     # via
     #   -r requirements/test.in
     #   pytest-cov
-cryptography==50.0.2
+cryptography==51.0.0
     # via
     #   -r requirements/base.txt
     #   pyjwt
@@ -330,7 +330,7 @@ pyjwt[crypto]==2.15.1
     #   edx-drf-extensions
     #   edx-rest-api-client
     #   social-auth-core
-pylint==4.1.4
+pylint==4.1.5
     # via
     #   edx-lint
     #   pylint-celery

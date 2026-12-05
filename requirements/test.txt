@@ -16,7 +16,7 @@ asgiref==3.13.0
     #   django
     #   django-cors-headers
     #   social-auth-app-django
-astroid==4.3.4
+astroid==4.4.0
     # via
     #   pylint
     #   pylint-celery
@@ -35,11 +35,11 @@ billiard==4.3.2
     #   celery
 bleach[css]==6.4.0
     # via -r requirements/base.txt
-boto3==1.44.13
+boto3==1.44.19
     # via
     #   -r requirements/base.txt
     #   django-ses
-botocore==1.44.13
+botocore==1.44.19
     # via
     #   -r requirements/base.txt
     #   boto3
@@ -93,11 +93,11 @@ code-annotations==3.1.0
     #   -r requirements/test.in
     #   edx-lint
     #   edx-toggles
-coverage[toml]==7.17.5
+coverage[toml]==7.18.0
     # via
     #   -r requirements/test.in
     #   pytest-cov
-cryptography==50.0.2
+cryptography==51.0.1
     # via
     #   -r requirements/base.txt
     #   pyjwt
@@ -165,7 +165,7 @@ django-model-utils==5.0.0
     #   -r requirements/base.txt
     #   edx-celeryutils
     #   edx-rbac
-django-ses==4.9.1
+django-ses==4.10.0
     # via -r requirements/base.txt
 django-simple-history==3.13.0
     # via -r requirements/base.txt
@@ -234,11 +234,11 @@ edx-toggles==6.1.2
     #   edx-auth-backends
 factory-boy==3.3.3
     # via -r requirements/test.in
-faker==40.63.0
+faker==40.69.0
     # via factory-boy
 freezegun==1.5.5
     # via -r requirements/test.in
-idna==3.20
+idna==3.21
     # via
     #   -r requirements/base.txt
     #   requests
@@ -330,7 +330,7 @@ pyjwt[crypto]==2.15.1
     #   edx-drf-extensions
     #   edx-rest-api-client
     #   social-auth-core
-pylint==4.1.4
+pylint==4.1.5
     # via
     #   edx-lint
     #   pylint-celery
@@ -488,7 +488,7 @@ vine==5.1.0
     #   amqp
     #   celery
     #   kombu
-wcwidth==0.9.5
+wcwidth==0.9.6
     # via
     #   -r requirements/base.txt
     #   prompt-toolkit

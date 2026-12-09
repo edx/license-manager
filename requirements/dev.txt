@@ -16,7 +16,7 @@ asgiref==3.13.0
     #   django
     #   django-cors-headers
     #   social-auth-app-django
-astroid==4.3.4
+astroid==4.4.0
     # via
     #   -r requirements/validation.txt
     #   pylint
@@ -36,11 +36,11 @@ billiard==4.3.2
     #   celery
 bleach[css]==6.4.0
     # via -r requirements/validation.txt
-boto3==1.44.13
+boto3==1.44.21
     # via
     #   -r requirements/validation.txt
     #   django-ses
-botocore==1.44.13
+botocore==1.44.21
     # via
     #   -r requirements/validation.txt
     #   boto3
@@ -101,11 +101,11 @@ code-annotations==3.1.0
     #   -r requirements/validation.txt
     #   edx-lint
     #   edx-toggles
-coverage[toml]==7.17.5
+coverage[toml]==7.18.0
     # via
     #   -r requirements/validation.txt
     #   pytest-cov
-cryptography==50.0.2
+cryptography==51.0.1
     # via
     #   -r requirements/validation.txt
     #   pyjwt
@@ -127,7 +127,7 @@ dill==0.4.1
     # via
     #   -r requirements/validation.txt
     #   pylint
-django==5.2.19
+django==5.2.20
     # via
     #   -c requirements/common_constraints.txt
     #   -r requirements/validation.txt
@@ -169,7 +169,7 @@ django-crum==0.7.9
     #   edx-django-utils
     #   edx-rbac
     #   edx-toggles
-django-debug-toolbar==8.0.0
+django-debug-toolbar==9.0.0
     # via -r requirements/dev.in
 django-durationwidget==1.0.5
     # via -r requirements/validation.txt
@@ -188,7 +188,7 @@ django-model-utils==5.0.0
     #   -r requirements/validation.txt
     #   edx-celeryutils
     #   edx-rbac
-django-ses==4.9.1
+django-ses==4.11.0
     # via -r requirements/validation.txt
 django-simple-history==3.13.0
     # via -r requirements/validation.txt
@@ -245,7 +245,7 @@ edx-i18n-tools==2.1.0
     # via -r requirements/validation.txt
 edx-lint==6.3.1
     # via -r requirements/validation.txt
-edx-opaque-keys==5.0.0
+edx-opaque-keys==5.0.1
     # via
     #   -r requirements/validation.txt
     #   edx-drf-extensions
@@ -259,7 +259,7 @@ edx-toggles==6.1.2
     #   edx-auth-backends
 factory-boy==3.3.3
     # via -r requirements/validation.txt
-faker==40.63.0
+faker==40.69.0
     # via
     #   -r requirements/validation.txt
     #   factory-boy
@@ -267,7 +267,7 @@ freezegun==1.5.5
     # via -r requirements/validation.txt
 gunicorn==27.0.1
     # via -r requirements/dev.in
-idna==3.20
+idna==3.21
     # via
     #   -r requirements/validation.txt
     #   requests
@@ -275,7 +275,7 @@ inflect==7.6.0
     # via
     #   -r requirements/dev.in
     #   jinja2-pluralize
-inflection==0.5.1
+inflection==0.6.1
     # via
     #   -r requirements/validation.txt
     #   drf-spectacular
@@ -318,7 +318,7 @@ kombu==5.7.0
     # via
     #   -r requirements/validation.txt
     #   celery
-lxml[html-clean]==6.2.0
+lxml[html-clean]==6.2.1
     # via
     #   -r requirements/validation.txt
     #   edx-i18n-tools
@@ -374,7 +374,7 @@ pip-tools==7.6.0
     # via
     #   -c requirements/constraints.txt
     #   -r requirements/pip-tools.txt
-platformdirs==4.14.9
+platformdirs==4.14.10
     # via
     #   -r requirements/validation.txt
     #   pylint
@@ -421,7 +421,7 @@ pyjwt[crypto]==2.15.1
     #   edx-drf-extensions
     #   edx-rest-api-client
     #   social-auth-core
-pylint==4.1.4
+pylint==4.1.5
     # via
     #   -r requirements/validation.txt
     #   edx-lint
@@ -470,7 +470,7 @@ python-dateutil==2.9.0.post0
     #   botocore
     #   celery
     #   freezegun
-python-slugify==9.2.0
+python-slugify==9.2.1
     # via
     #   -r requirements/validation.txt
     #   code-annotations
@@ -480,7 +480,7 @@ python3-openid==3.2.0
     #   social-auth-core
 pytz==2026.6
     # via -r requirements/validation.txt
-pywatchman==4.0.0
+pywatchman==4.0.1
     # via -r requirements/dev.in
 pyyaml==6.0.4
     # via
@@ -533,7 +533,7 @@ six==1.17.0
     #   edx-rbac
     #   pathlib2
     #   python-dateutil
-snowballstemmer==3.1.1
+snowballstemmer==3.2.1
     # via
     #   -r requirements/validation.txt
     #   pydocstyle
@@ -574,7 +574,7 @@ tomlkit==0.15.3
     #   -r requirements/validation.txt
     #   edx-lint
     #   pylint
-typeguard==4.6.1
+typeguard==4.7.0
     # via inflect
 typing-extensions==4.16.0
     # via
@@ -604,7 +604,7 @@ vine==5.1.0
     #   amqp
     #   celery
     #   kombu
-wcwidth==0.9.5
+wcwidth==0.9.6
     # via
     #   -r requirements/validation.txt
     #   prompt-toolkit

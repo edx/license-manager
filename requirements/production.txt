@@ -31,11 +31,11 @@ billiard==4.3.2
     #   celery
 bleach[css]==6.4.0
     # via -r requirements/base.txt
-boto3==1.44.13
+boto3==1.44.21
     # via
     #   -r requirements/base.txt
     #   django-ses
-botocore==1.44.13
+botocore==1.44.21
     # via
     #   -r requirements/base.txt
     #   boto3
@@ -83,7 +83,7 @@ code-annotations==3.1.0
     # via
     #   -r requirements/base.txt
     #   edx-toggles
-cryptography==50.0.2
+cryptography==51.0.1
     # via
     #   -r requirements/base.txt
     #   pyjwt
@@ -93,7 +93,7 @@ defusedxml==0.7.1
     #   -r requirements/base.txt
     #   python3-openid
     #   social-auth-core
-django==5.2.19
+django==5.2.20
     # via
     #   -c requirements/common_constraints.txt
     #   -r requirements/base.txt
@@ -146,7 +146,7 @@ django-model-utils==5.0.0
     #   -r requirements/base.txt
     #   edx-celeryutils
     #   edx-rbac
-django-ses==4.9.1
+django-ses==4.11.0
     # via -r requirements/base.txt
 django-simple-history==3.13.0
     # via -r requirements/base.txt
@@ -199,7 +199,7 @@ edx-drf-extensions==10.11.0
     # via
     #   -r requirements/base.txt
     #   edx-rbac
-edx-opaque-keys==5.0.0
+edx-opaque-keys==5.0.1
     # via
     #   -r requirements/base.txt
     #   edx-drf-extensions
@@ -217,11 +217,11 @@ greenlet==3.5.6
     # via gevent
 gunicorn==27.0.1
     # via -r requirements/production.in
-idna==3.20
+idna==3.21
     # via
     #   -r requirements/base.txt
     #   requests
-inflection==0.5.1
+inflection==0.6.1
     # via
     #   -r requirements/base.txt
     #   drf-spectacular
@@ -309,7 +309,7 @@ python-dateutil==2.9.0.post0
     #   celery
 python-memcached==1.62
     # via -r requirements/production.in
-python-slugify==9.2.0
+python-slugify==9.2.1
     # via
     #   -r requirements/base.txt
     #   code-annotations
@@ -426,7 +426,7 @@ vine==5.1.0
     #   amqp
     #   celery
     #   kombu
-wcwidth==0.9.5
+wcwidth==0.9.6
     # via
     #   -r requirements/base.txt
     #   prompt-toolkit

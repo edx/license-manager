@@ -16,7 +16,7 @@ asgiref==3.13.0
     #   django
     #   django-cors-headers
     #   social-auth-app-django
-astroid==4.3.4
+astroid==4.4.0
     # via
     #   pylint
     #   pylint-celery
@@ -35,11 +35,11 @@ billiard==4.3.2
     #   celery
 bleach[css]==6.4.0
     # via -r requirements/base.txt
-boto3==1.44.13
+boto3==1.44.21
     # via
     #   -r requirements/base.txt
     #   django-ses
-botocore==1.44.13
+botocore==1.44.21
     # via
     #   -r requirements/base.txt
     #   boto3
@@ -92,7 +92,7 @@ code-annotations==3.1.0
     #   -r requirements/base.txt
     #   edx-lint
     #   edx-toggles
-cryptography==50.0.2
+cryptography==51.0.1
     # via
     #   -r requirements/base.txt
     #   pyjwt
@@ -104,7 +104,7 @@ defusedxml==0.7.1
     #   social-auth-core
 dill==0.4.1
     # via pylint
-django==5.2.19
+django==5.2.20
     # via
     #   -c requirements/common_constraints.txt
     #   -r requirements/base.txt
@@ -157,7 +157,7 @@ django-model-utils==5.0.0
     #   -r requirements/base.txt
     #   edx-celeryutils
     #   edx-rbac
-django-ses==4.9.1
+django-ses==4.11.0
     # via -r requirements/base.txt
 django-simple-history==3.13.0
     # via -r requirements/base.txt
@@ -212,7 +212,7 @@ edx-drf-extensions==10.11.0
     #   edx-rbac
 edx-lint==6.3.1
     # via -r requirements/quality.in
-edx-opaque-keys==5.0.0
+edx-opaque-keys==5.0.1
     # via
     #   -r requirements/base.txt
     #   edx-drf-extensions
@@ -224,11 +224,11 @@ edx-toggles==6.1.2
     # via
     #   -r requirements/base.txt
     #   edx-auth-backends
-idna==3.20
+idna==3.21
     # via
     #   -r requirements/base.txt
     #   requests
-inflection==0.5.1
+inflection==0.6.1
     # via
     #   -r requirements/base.txt
     #   drf-spectacular
@@ -282,7 +282,7 @@ oauthlib==4.0.1
     #   -r requirements/base.txt
     #   requests-oauthlib
     #   social-auth-core
-platformdirs==4.14.9
+platformdirs==4.14.10
     # via pylint
 ply==3.11
     # via
@@ -312,7 +312,7 @@ pyjwt[crypto]==2.15.1
     #   edx-drf-extensions
     #   edx-rest-api-client
     #   social-auth-core
-pylint==4.1.4
+pylint==4.1.5
     # via
     #   edx-lint
     #   pylint-celery
@@ -340,7 +340,7 @@ python-dateutil==2.9.0.post0
     #   analytics-python
     #   botocore
     #   celery
-python-slugify==9.2.0
+python-slugify==9.2.1
     # via
     #   -r requirements/base.txt
     #   code-annotations
@@ -399,7 +399,7 @@ six==1.17.0
     #   edx-lint
     #   edx-rbac
     #   python-dateutil
-snowballstemmer==3.1.1
+snowballstemmer==3.2.1
     # via pydocstyle
 social-auth-app-django==5.9.0
     # via
@@ -463,7 +463,7 @@ vine==5.1.0
     #   amqp
     #   celery
     #   kombu
-wcwidth==0.9.5
+wcwidth==0.9.6
     # via
     #   -r requirements/base.txt
     #   prompt-toolkit

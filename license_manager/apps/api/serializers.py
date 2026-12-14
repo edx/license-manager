@@ -575,6 +575,7 @@ class LicenseActionSerializer(serializers.ModelSerializer):
         'prior_subscription_plan_uuid',
         'renewed_subscription_plan_uuid',
         'original_license_uuid',
+        'merged_into_existing_license',
         'batch_size',
         'requested_email_count',
         'auto_applied',

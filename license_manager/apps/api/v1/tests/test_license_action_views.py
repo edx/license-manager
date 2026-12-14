@@ -76,7 +76,7 @@ class LicenseActionViewSetTests(APITestCase):
             action_type=LicenseActionType.RENEWED,
             actor_type=LicenseActorType.SYSTEM,
             source=LicenseActionSource.RENEWAL_JOB,
-            metadata={'is_auto_renewed': True, 'renewal_id': 7},
+            metadata={'is_auto_renewed': True, 'merged_into_existing_license': False, 'renewal_id': 7},
         )
         cls.other_customer_action = cls._create_action(
             LicenseFactory(subscription_plan=cls.other_plan, user_email='other@example.com'),
@@ -331,4 +331,6 @@ class LicenseActionViewSetTests(APITestCase):
 
         assert results[str(self.assigned_action.uuid)]['metadata'] == {'batch_size': 2, 'requested_email_count': 2}
         assert results[str(self.revoked_action.uuid)]['metadata'] == {'original_status': constants.ASSIGNED}
-        assert results[str(self.renewed_action.uuid)]['metadata'] == {'is_auto_renewed': True}
+        assert results[str(self.renewed_action.uuid)]['metadata'] == {
+            'is_auto_renewed': True, 'merged_into_existing_license': False,
+        }

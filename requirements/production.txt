@@ -10,7 +10,7 @@ amqp==5.4.2
     #   kombu
 analytics-python==1.4.post1
     # via -r requirements/base.txt
-asgiref==3.13.0
+asgiref==3.14.0
     # via
     #   -r requirements/base.txt
     #   django
@@ -31,11 +31,11 @@ billiard==4.3.2
     #   celery
 bleach[css]==6.4.0
     # via -r requirements/base.txt
-boto3==1.44.23
+boto3==1.45.7
     # via
     #   -r requirements/base.txt
     #   django-ses
-botocore==1.44.23
+botocore==1.45.7
     # via
     #   -r requirements/base.txt
     #   boto3
@@ -146,11 +146,11 @@ django-model-utils==5.0.0
     #   -r requirements/base.txt
     #   edx-celeryutils
     #   edx-rbac
-django-ses==4.11.0
+django-ses==4.11.1
     # via -r requirements/base.txt
 django-simple-history==3.13.0
     # via -r requirements/base.txt
-django-waffle==5.0.0
+django-waffle==6.0.0
     # via
     #   -r requirements/base.txt
     #   edx-django-utils
@@ -195,7 +195,7 @@ edx-django-utils==8.2.1
     #   edx-drf-extensions
     #   edx-rest-api-client
     #   edx-toggles
-edx-drf-extensions==10.11.0
+edx-drf-extensions==10.11.1
     # via
     #   -r requirements/base.txt
     #   edx-rbac
@@ -319,13 +319,13 @@ python3-openid==3.2.0
     #   social-auth-core
 pytz==2026.6
     # via -r requirements/base.txt
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via
     #   -r requirements/base.txt
     #   -r requirements/production.in
     #   code-annotations
     #   drf-spectacular
-redis==8.2.0
+redis==8.2.1
     # via -r requirements/base.txt
 referencing==0.37.0
     # via
@@ -351,7 +351,7 @@ rpds-py==2026.9.1
     #   referencing
 rules==3.5
     # via -r requirements/base.txt
-s3transfer==0.19.3
+s3transfer==0.19.5
     # via
     #   -r requirements/base.txt
     #   boto3
@@ -415,7 +415,7 @@ uritemplate==4.2.0
     # via
     #   -r requirements/base.txt
     #   drf-spectacular
-urllib3==2.8.0
+urllib3==2.8.1
     # via
     #   -r requirements/base.txt
     #   botocore

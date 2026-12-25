@@ -9,7 +9,7 @@ Accepted September 2021
 Context
 =======
 
-As part of the the `auto-assign subscription licenses epic <https://openedx.atlassian.net/browse/ENT-4852>`_, we want to send email notifications 
+As part of the `auto-assign subscription licenses epic <https://openedx.atlassian.net/browse/ENT-4852>`_, we want to send email notifications 
 to admins to provide visibility into the license allocation rate. An email will be sent
 1. Once when 75% of the licenses of the subscription plan used for auto-assign (active plan expiring soonest) have been allocated (assigned + activated)
 2. Once when 100% of the licenses have been allocated

@@ -35,7 +35,7 @@ class Command(BaseCommand):
     help = 'Seeds an enterprise customer agreement, subscription and licenses for an existing enterprise customer.'
 
     def add_arguments(self, parser):
-        """ Adds argument(s) to the the command """
+        """ Adds argument(s) to the command """
         parser.add_argument(
             '--enterprise-customer-slug',
             action='store',
@@ -120,7 +120,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         """
-        Entry point for managment command execution.
+        Entry point for management command execution.
         """
         enterprise_customer = None
 

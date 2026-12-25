@@ -185,7 +185,7 @@ def validate_enterprise_catalog_uuid(enterprise_catalog_uuid, enterprise_custome
         ) from ex
     except Exception as ex:
         raise InvalidSubscriptionPlanPayloadError(
-            f'Unknown error occured while connecting to enterprise catalog API. {ex}',
+            f'Unknown error occurred while connecting to enterprise catalog API. {ex}',
         ) from ex
 
 

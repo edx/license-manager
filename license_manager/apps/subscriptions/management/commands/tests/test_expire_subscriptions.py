@@ -294,7 +294,7 @@ class ExpireSubscriptionsCommandTests(TestCase):
     def test_license_expiration_error(self, mock_license_expiration_task, mock_track_event):
         """
         Verifies that expiration_processed is not set to True and license expiration events are not tracked
-        if an error occured during license_expiration_task
+        if an error occurred during license_expiration_task
         """
         mock_license_expiration_task.side_effect = Exception('something terrible went wrong')
 

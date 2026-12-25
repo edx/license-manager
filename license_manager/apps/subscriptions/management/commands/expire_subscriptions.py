@@ -24,7 +24,7 @@ DATE_FORMAT = '%Y-%m-%dT%H:%M:%S'
 
 class Command(BaseCommand):
     help = (
-        'Gets all subscriptions that have expired within a time range (default range is the last 24 hours) and sends an'
+        'Gets all subscriptions that have expired within a time range (default range is the last 24 hours) and sends a'
         ' task to terminate the enrollments any licensed users have.'
     )
 

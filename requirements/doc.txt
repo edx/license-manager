@@ -14,13 +14,13 @@ amqp==5.4.2
     #   kombu
 analytics-python==1.4.post1
     # via -r requirements/test.txt
-asgiref==3.13.0
+asgiref==3.14.0
     # via
     #   -r requirements/test.txt
     #   django
     #   django-cors-headers
     #   social-auth-app-django
-astroid==4.4.1
+astroid==4.4.2
     # via
     #   -r requirements/test.txt
     #   pylint
@@ -46,11 +46,11 @@ billiard==4.3.2
     #   celery
 bleach[css]==6.4.0
     # via -r requirements/test.txt
-boto3==1.44.23
+boto3==1.45.8
     # via
     #   -r requirements/test.txt
     #   django-ses
-botocore==1.44.23
+botocore==1.45.8
     # via
     #   -r requirements/test.txt
     #   boto3
@@ -180,11 +180,11 @@ django-model-utils==5.0.0
     #   -r requirements/test.txt
     #   edx-celeryutils
     #   edx-rbac
-django-ses==4.11.0
+django-ses==4.11.1
     # via -r requirements/test.txt
 django-simple-history==3.13.0
     # via -r requirements/test.txt
-django-waffle==5.0.0
+django-waffle==6.0.0
     # via
     #   -r requirements/test.txt
     #   edx-django-utils
@@ -238,7 +238,7 @@ edx-django-utils==8.2.1
     #   edx-drf-extensions
     #   edx-rest-api-client
     #   edx-toggles
-edx-drf-extensions==10.11.0
+edx-drf-extensions==10.11.1
     # via
     #   -r requirements/test.txt
     #   edx-rbac
@@ -252,13 +252,13 @@ edx-rbac==3.1.0
     # via -r requirements/test.txt
 edx-rest-api-client==7.1.2
     # via -r requirements/test.txt
-edx-toggles==6.1.2
+edx-toggles==6.1.3
     # via
     #   -r requirements/test.txt
     #   edx-auth-backends
 factory-boy==3.3.3
     # via -r requirements/test.txt
-faker==40.69.0
+faker==40.83.0
     # via
     #   -r requirements/test.txt
     #   factory-boy
@@ -341,7 +341,7 @@ packaging==26.4
     #   -r requirements/test.txt
     #   pytest
     #   sphinx
-platformdirs==4.14.10
+platformdirs==4.16.0
     # via
     #   -r requirements/test.txt
     #   pylint
@@ -368,7 +368,7 @@ pycparser==3.12
     #   cffi
 pydata-sphinx-theme==0.20.0
     # via sphinx-book-theme
-pygments==2.21.0
+pygments==2.21.1
     # via
     #   -r requirements/test.txt
     #   accessible-pygments
@@ -385,7 +385,7 @@ pyjwt[crypto]==2.15.1
     #   edx-drf-extensions
     #   edx-rest-api-client
     #   social-auth-core
-pylint==4.2.0
+pylint==4.2.1
     # via
     #   -r requirements/test.txt
     #   edx-lint
@@ -439,14 +439,14 @@ python3-openid==3.2.0
     #   social-auth-core
 pytz==2026.6
     # via -r requirements/test.txt
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via
     #   -r requirements/test.txt
     #   code-annotations
     #   drf-spectacular
 readme-renderer==46.0
     # via -r requirements/doc.in
-redis==8.2.0
+redis==8.2.1
     # via -r requirements/test.txt
 referencing==0.37.0
     # via
@@ -471,14 +471,14 @@ restructuredtext-lint==2.0.2
     # via doc8
 roman-numerals==4.1.0
     # via sphinx
-rpds-py==2026.9.1
+rpds-py==2026.12.2
     # via
     #   -r requirements/test.txt
     #   jsonschema
     #   referencing
 rules==3.5
     # via -r requirements/test.txt
-s3transfer==0.19.3
+s3transfer==0.19.5
     # via
     #   -r requirements/test.txt
     #   boto3
@@ -511,7 +511,7 @@ social-auth-core==4.9.1
     #   -r requirements/test.txt
     #   edx-auth-backends
     #   social-auth-app-django
-soupsieve==4.1.4
+soupsieve==4.1.6
     # via beautifulsoup4
 sphinx==9.1.1
     # via
@@ -573,7 +573,7 @@ uritemplate==4.2.0
     # via
     #   -r requirements/test.txt
     #   drf-spectacular
-urllib3==2.8.0
+urllib3==2.8.1
     # via
     #   -r requirements/test.txt
     #   botocore

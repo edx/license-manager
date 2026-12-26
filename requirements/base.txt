@@ -8,7 +8,7 @@ amqp==5.4.2
     # via kombu
 analytics-python==1.4.post1
     # via -r requirements/base.in
-asgiref==3.13.0
+asgiref==3.14.0
     # via
     #   django
     #   django-cors-headers
@@ -25,9 +25,9 @@ billiard==4.3.2
     # via celery
 bleach[css]==6.4.0
     # via -r requirements/base.in
-boto3==1.44.23
+boto3==1.45.8
     # via django-ses
-botocore==1.44.23
+botocore==1.45.8
     # via
     #   boto3
     #   s3transfer
@@ -120,11 +120,11 @@ django-model-utils==5.0.0
     #   -r requirements/base.in
     #   edx-celeryutils
     #   edx-rbac
-django-ses==4.11.0
+django-ses==4.11.1
     # via -r requirements/base.in
 django-simple-history==3.13.0
     # via -r requirements/base.in
-django-waffle==5.0.0
+django-waffle==6.0.0
     # via
     #   -r requirements/base.in
     #   edx-django-utils
@@ -165,7 +165,7 @@ edx-django-utils==8.2.1
     #   edx-drf-extensions
     #   edx-rest-api-client
     #   edx-toggles
-edx-drf-extensions==10.11.0
+edx-drf-extensions==10.11.1
     # via
     #   -r requirements/base.in
     #   edx-rbac
@@ -175,7 +175,7 @@ edx-rbac==3.1.0
     # via -r requirements/base.in
 edx-rest-api-client==7.1.2
     # via -r requirements/base.in
-edx-toggles==6.1.2
+edx-toggles==6.1.3
     # via
     #   -r requirements/base.in
     #   edx-auth-backends
@@ -239,11 +239,11 @@ python3-openid==3.2.0
     # via social-auth-core
 pytz==2026.6
     # via -r requirements/base.in
-pyyaml==6.0.4
+pyyaml==6.0.5
     # via
     #   code-annotations
     #   drf-spectacular
-redis==8.2.0
+redis==8.2.1
     # via -r requirements/base.in
 referencing==0.37.0
     # via
@@ -258,13 +258,13 @@ requests==2.34.2
     #   social-auth-core
 requests-oauthlib==2.0.0
     # via social-auth-core
-rpds-py==2026.9.1
+rpds-py==2026.12.2
     # via
     #   jsonschema
     #   referencing
 rules==3.5
     # via -r requirements/base.in
-s3transfer==0.19.3
+s3transfer==0.19.5
     # via boto3
 semantic-version==2.10.0
     # via edx-drf-extensions
@@ -309,7 +309,7 @@ tzlocal==5.4.5
     # via celery
 uritemplate==4.2.0
     # via drf-spectacular
-urllib3==2.8.0
+urllib3==2.8.1
     # via
     #   botocore
     #   requests
